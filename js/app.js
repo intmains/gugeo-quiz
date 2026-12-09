@@ -581,7 +581,7 @@ const ALIAS={'자아 정체성':'자아 정체성|정체성','정당한':'정당
   '사회적 지위':'사회적 지위|지위','미디어':'미디어|매체','쌍방향':'쌍방향|양방향','갈등':'갈등|사회 갈등','지방 자치 단체장':'지방 자치 단체장|단체장','정권':'정권|정치권력'};
 const spHint=a=>/\s/.test(ALT(a)[0])?'<span class="hint">띄어쓰기는 안 해도 돼요.</span>':'';
 // 뜻이 겹치거나 한쪽이 다른 쪽을 포함하는 용어끼리는 오답·짝으로 같이 내지 않기
-const BADPAIR=[['사회적 지위','귀속 지위'],['사회적 지위','성취 지위'],['정치 주체','정당'],['정치 주체','이익 집단'],['정치 주체','시민 단체'],['미디어','인쇄 매체'],['미디어','영상 매체'],['민회','직접 민주주의'],['문화 절대주의','자문화 중심주의'],['문화 절대주의','문화 사대주의']];
+const BADPAIR=[['사회적 지위','귀속 지위'],['사회적 지위','성취 지위'],['정치 주체','정당'],['정치 주체','이익 집단'],['정치 주체','시민 단체'],['미디어','인쇄 매체'],['미디어','영상 매체'],['민회','직접 민주주의'],['문화 절대주의','자문화 중심주의'],['문화 절대주의','문화 사대주의'],['풀뿌리 민주주의','지방 자치'],['민주주의','국민 자치'],['민주주의','국민 주권']];
 const clashT=(a,b)=>a===b||a.includes(b)||b.includes(a)||BADPAIR.some(p=>(p[0]===a&&p[1]===b)||(p[0]===b&&p[1]===a));
 // 헷갈리는 오답 먼저: 뜻의 끝말(원칙·태도·지위·갈등…)이 같은 용어 > 같은 소단원 용어 > 같은 대단원 용어
 const endW=d=>d.replace(/\(.*\)$/,'').trim().split(' ').pop();
@@ -609,9 +609,10 @@ const socMatch=(lab,terms,pool)=>()=>{const pk=[];const cand=[...shuffle([...ter
   const ord=shuffle(pk.map((_,i)=>i));
   return [lab,'용어와 뜻을 알맞게 짝지으시오.<span class="box">'+ord.map((ti,j)=>KO[j]+'. '+pk[ti][1]).join('<br>')+'</span>',pk.map((t,i)=>[t[0],ord.indexOf(i)]),KO.slice(0,pk.length),pk.map(t=>t[0]+': '+t[1]).join('\n'),'classify']};
 // 분류 재료로 객관식: '○○'에 해당하는 것 / 해당하지 않는 것
-const socClsMC=c=>{const cats=c[1],it=c[2];const ok=[];cats.forEach((cat,b)=>{const inn=it.filter(x=>x[1]===b),out=it.filter(x=>x[1]!==b);if(inn.length>=1&&out.length>=3)ok.push([b,0]);if(inn.length>=3&&out.length>=1)ok.push([b,1])});return ok};
+const socClsMC=c=>{if(c[6]===0)return [];const cats=c[1],it=c[2];const ok=[];cats.forEach((cat,b)=>{const inn=it.filter(x=>x[1]===b),out=it.filter(x=>x[1]!==b);if(inn.length>=1&&out.length>=3)ok.push([b,0]);if(inn.length>=3&&out.length>=1)ok.push([b,1])});return ok};
 const socClsQ=(lab,c,ok)=>()=>{const [b,neg]=RND(ok);const inn=c[2].filter(x=>x[1]===b),out=c[2].filter(x=>x[1]!==b);const a=neg?RND(out):RND(inn);const ds=pickN(neg?inn:out,3);
-  return [lab,'다음 중 \''+c[1][b]+'\'에 해당하'+(neg?'지 않는':'는')+' 것은?<span class="hint">구분: '+c[1].join(' / ')+'</span>',[a[0],...ds.map(x=>x[0])],0,(neg?'\''+a[0]+'\'는 \''+c[1][a[1]]+'\'에 해당해요. ':'')+c[3]]};
+  const tp=Array.isArray(c[6])?c[6][neg]:'\'{c}\'에 해당하'+(neg?'지 않는':'는')+' 것은?';
+  return [lab,'다음 중 '+tp.replace('{c}',c[1][b])+'<span class="hint">구분: '+c[1].join(' / ')+'</span>',[a[0],...ds.map(x=>x[0])],0,(neg?'\''+a[0]+'\'는 \''+c[1][a[1]]+'\'에 해당해요. ':'')+c[3]]};
 // 표 빈칸 채우기: *로 표시한 칸만, 한 줄에 하나씩
 const pcell=c=>{c=String(c);if(c[0]==='*'&&c.indexOf('*',1)<0)return {pre:'',ans:c.slice(1),post:''};const m=c.match(/^(.*?)\*([^*]+)\*(.*)$/);return m?{pre:m[1],ans:m[2],post:m[3]}:{pre:c,ans:null,post:''}};
 const socTable=(lab,tabs)=>()=>{const t=RND(tabs);const rows=[t.h,...t.r];const cand=[];rows.forEach((r,ri)=>{const cs=r.map((c,ci)=>[ri,ci,pcell(c)]).filter(x=>x[2].ans&&typeable(x[2].ans));if(cs.length)cand.push(cs)});
@@ -809,14 +810,16 @@ function reveal(){
   else if(isSplit(it)){
     const ansl=answers(it);
     const got=ansl.map((_,i)=>compose(state.inp[i]||[]));
-    const each=ansl.map((a,i)=>ALT(a).some(x=>norm(got[i])===norm(x)));
+    // 띄어쓰기만 무시하고, 붙임표(-)는 정답과 똑같이 써야 정답
+    const sp0=x=>String(x).replace(/\s/g,'');
+    const each=ansl.map((a,i)=>ALT(a).some(x=>sp0(got[i])===sp0(x)));
+    const dashOnly=ansl.some((a,i)=>!each[i]&&got[i]&&ALT(a).some(x=>norm(got[i])===norm(x)));
     ok=each.every(Boolean);
-    const exact=ansl.every((a,i)=>ALT(a).some(x=>got[i].replace(/\s/g,'')===x.replace(/\s/g,'')));
     drawCells();
-    document.querySelectorAll('#cells .cell').forEach(c=>{const i=+c.dataset.i;c.classList.remove('on');c.classList.add(each[i]?'right':'wrong');if((isTable(it)||it[5]==='tbl2')&&!each[i])c.innerHTML=(got[i]?'<s>'+esc(got[i])+'</s> ':'')+esc(ALT(ansl[i])[0])});
+    document.querySelectorAll('#cells .cell').forEach(c=>{const i=+c.dataset.i;c.classList.remove('on');c.classList.add(each[i]?'right':'wrong');if(!each[i])c.innerHTML=(got[i]?'<s>'+esc(got[i])+'</s> ':'')+esc(ALT(ansl[i])[0])});
     $('kb').classList.add('hide');
     $('ans').textContent='정답: '+ansl.map(a=>ALT(a)[0]).join(' / ');
-    $('exp').textContent=it[4]+(ok&&!exact?' 붙임표(-)는 정답처럼 어간·어미·접사에 붙여요.':'');
+    $('exp').textContent=(dashOnly?'붙임표(-)까지 정확히 써야 정답이에요. 뒷말이 붙는 어간·접두사는 \'먹-\', \'풋-\'처럼, 앞말에 붙는 어미·접미사는 \'-었-\', \'-개\'처럼 써요. ':'')+it[4];
   }else{
     ok=state.order[state.picked]===it[3];
     document.querySelectorAll('.opt').forEach(b=>{
